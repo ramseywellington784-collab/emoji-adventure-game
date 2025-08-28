@@ -1,0 +1,481 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emoji Adventure Game</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg, #ff9a9e, #fad0c4);
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+h1 {
+  margin-top: 20px;
+  font-size: 2rem;
+  text-align: center;
+}
+
+#slot-top, #slot-bottom {
+  width: 100%;
+  height: 60px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  background: rgba(255,255,255,0.2);
+}
+
+.slot-strip {
+  display: flex;
+  gap: 20px;
+  animation: scroll 5s linear infinite;
+  font-size: 2rem;
+}
+
+@keyframes scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+#game {
+  background: white;
+  padding: 20px;
+  margin: 20px;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  max-width: 600px;
+  width: 90%;
+  text-align: center;
+}
+
+#story {
+  margin: 20px 0;
+  font-size: 1.2rem;
+}
+
+#choices button {
+  margin: 10px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #ff6f61;
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+#choices button:hover {
+  transform: scale(1.1);
+}
+
+#score, #timer {
+  margin: 10px 0;
+  font-weight: bold;
+  font-size: 1.1rem;
+}
+
+#controls button {
+  margin: 10px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 6px;
+  background: #333;
+  color: white;
+  cursor: pointer;
+}
+
+.burst {
+  position: absolute;
+  font-size: 2rem;
+  animation: burst 1s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes burst {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(2); opacity: 0.6; }
+  100% { transform: scale(0); opacity: 0; }
+}
+</style>
+</head>
+<body>
+
+<div id="slot-top">
+  <div class="slot-strip">
+    🎉 😎 💎 🍀 🎰 🎯 🚀 🐉 🏆 🌟 🎲 🎮 💰
+    🎉 😎 💎 🍀 🎰 🎯 🚀 🐉 🏆 🌟 🎲 🎮 💰
+  </div>
+</div>
+
+<h1>Emoji Adventure 🎮</h1>
+
+<div id="game">
+  <div id="story">Loading story...</div>
+  <div id="choices"></div>
+  <div id="timer">⏳ Time left: 10</div>
+  <div id="score">Score: 0</div>
+  <div id="controls">
+    <button onclick="restartGame()"><i class="fa-solid fa-rotate-right"></i> Restart</button>
+    <button onclick="stopGame()"><i class="fa-solid fa-stop"></i> Stop</button>
+  </div>
+</div>
+
+<div id="slot-bottom">
+  <div class="slot-strip">
+    🍕 🍩 🍭 🍹 🎤 🎧 🎷 🎸 🥁 🎻 🎺 🎮 📀
+    🍕 🍩 🍭 🍹 🎤 🎧 🎷 🎸 🥁 🎻 🎺 🎮 📀
+  </div>
+</div>
+
+<script>
+// ------------- Story Data with branching and points -------------
+const story = {
+  start: { text: "Choose your adventure:", choices: [
+    { text: "🌲 Forest Quest", points: 0, next: "forest1" },
+    { text: "🏖️ Beach Quest", points: 0, next: "beach1" },
+    { text: "🚀 Space Quest", points: 0, next: "space1" }
+  ]},
+
+  // ---------------- FOREST QUEST ----------------
+  forest1: { text: "You wake up in a magical forest 🌲✨. What do you do?", choices:[
+    { text:"Follow the glowing path 🔦", points: 1000, next:["forest2","forestDeadEnd"] },
+    { text:"Climb the tallest tree 🌳", points:-500, next:["forestDeadEnd"] }
+  ]},
+  forest2: { text: "A talking squirrel 🐿️ offers a map. Take or ignore?", choices:[
+    { text:"Take the map 🗺️", points:1000, next:["forest3"] },
+    { text:"Ignore 🚶", points:-200, next:["forestDeadEnd"] }
+  ]},
+  forest3: { text:"You find a sparkling stream 🌊. Drink or skip?", choices:[
+    { text:"Drink 💧", points:1000, next:["forest4"] },
+    { text:"Skip ⏭️", points:0, next:["forestDeadEnd"] }
+  ]},
+  forest4: { text:"You see a friendly fox 🦊. Follow or stay?", choices:[
+    { text:"Follow 🐾", points:1000, next:["forest5"] },
+    { text:"Stay 🌿", points:-500, next:["forestDeadEnd"] }
+  ]},
+  forest5: { text:"A mysterious chest 💎 lies ahead. Open or pass?", choices:[
+    { text:"Open 🗝️", points:1000, next:["forest6"] },
+    { text:"Pass 🚪", points:0, next:["forestDeadEnd"] }
+  ]},
+  forest6: { text:"The chest has a magical key 🔑. Take or leave?", choices:[
+    { text:"Take it 🔑", points:1000, next:["forest7"] },
+    { text:"Leave it 🚫", points:-200, next:["forestDeadEnd"] }
+  ]},
+  forest7: { text:"You find a hidden path 🌿. Follow or rest?", choices:[
+    { text:"Follow 🏃", points:1000, next:["forest8"] },
+    { text:"Rest 🛌", points:-100, next:["forestDeadEnd"] }
+  ]},
+  forest8: { text:"A bridge over a river 🌉 looks old. Cross or turn back?", choices:[
+    { text:"Cross 🌊", points:1000, next:["forest9"] },
+    { text:"Turn back 🔙", points:-500, next:["forestDeadEnd"] }
+  ]},
+  forest9: { text:"You meet a wise owl 🦉. Ask for advice or ignore?", choices:[
+    { text:"Ask 🗣️", points:1000, next:["forest10"] },
+    { text:"Ignore 🙈", points:-200, next:["forestDeadEnd"] }
+  ]},
+  forest10: { text:"You see glowing mushrooms 🍄. Eat or skip?", choices:[
+    { text:"Eat 😋", points:1000, next:["forest11"] },
+    { text:"Skip ⏭️", points:-100, next:["forestDeadEnd"] }
+  ]},
+  forest11: { text:"A hidden tunnel appears 🕳️. Enter or avoid?", choices:[
+    { text:"Enter 🔦", points:1000, next:["forest12"] },
+    { text:"Avoid 🚶", points:-200, next:["forestDeadEnd"] }
+  ]},
+  forest12: { text:"You hear singing 🎵. Investigate or ignore?", choices:[
+    { text:"Investigate 🔍", points:1000, next:["forest13"] },
+    { text:"Ignore 🚫", points:-100, next:["forestDeadEnd"] }
+  ]},
+  forest13: { text:"A fairy 🧚 offers a potion. Drink or decline?", choices:[
+    { text:"Drink 🧪", points:1000, next:["forest14"] },
+    { text:"Decline ❌", points:-200, next:["forestDeadEnd"] }
+  ]},
+  forest14: { text:"A treasure map 🗺️ appears on the ground. Take or leave?", choices:[
+    { text:"Take 🗺️", points:1000, next:["forest15"] },
+    { text:"Leave 🚫", points:-100, next:["forestDeadEnd"] }
+  ]},
+  forest15: { text:"You find a hidden waterfall 🌊. Swim or continue?", choices:[
+    { text:"Swim 🏊", points:1000, next:["forest16"] },
+    { text:"Continue 🚶", points:-200, next:["forestDeadEnd"] }
+  ]},
+  forest16: { text:"A rainbow 🌈 appears. Follow it or stay?", choices:[
+    { text:"Follow 🌈", points:1000, next:["forest17"] },
+    { text:"Stay 🌿", points:-100, next:["forestDeadEnd"] }
+  ]},
+  forest17: { text:"You encounter a talking tree 🌳. Talk or ignore?", choices:[
+    { text:"Talk 🗣️", points:1000, next:["forest18"] },
+    { text:"Ignore 🙈", points:-200, next:["forestDeadEnd"] }
+  ]},
+  forest18: { text:"A hidden treasure chest 💰 is nearby. Open or leave?", choices:[
+    { text:"Open 🗝️", points:1000, next:["forest19"] },
+    { text:"Leave 🚪", points:-100, next:["forestDeadEnd"] }
+  ]},
+  forest19: { text:"A friendly dragon 🐉 offers a ride. Accept or decline?", choices:[
+    { text:"Accept 🐲", points:1000, next:["forest20"] },
+    { text:"Decline ❌", points:-200, next:["forestDeadEnd"] }
+  ]},
+  forest20: { text:"🎉 You reach the Emerald Crown! You win!", choices: [] },
+  forestDeadEnd: { text:"⚠️ Wrong choice! You got lost! Game Over.", choices: [] },
+
+  // ---------------- BEACH QUEST ----------------
+  beach1: { text:"You wake up on a sunny beach 🏖️. First choice?", choices:[
+    { text:"Walk along shore 👣", points:1000, next:["beach2","beachDeadEnd"] },
+    { text:"Swim in sea 🌊", points:-500, next:["beachDeadEnd"] }
+  ]},
+  beach2: { text:"You see a sandcastle 🏰 or a boat 🚤. Approach?", choices:[
+    { text:"Sandcastle 🏰", points:1000, next:["beach3"] },
+    { text:"Boat 🚤", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach3: { text:"Message in a bottle 📝. Read or ignore?", choices:[
+    { text:"Read 🕵️‍♂️", points:1000, next:["beach4"] },
+    { text:"Ignore ❌", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach4: { text:"Crab 🦀 blocks path. Chase or wait?", choices:[
+    { text:"Chase 🏃", points:1000, next:["beach5"] },
+    { text:"Wait ⏳", points:-100, next:["beachDeadEnd"] }
+  ]},
+  beach5: { text:"Treasure map 🗺️ is half-buried. Take or leave?", choices:[
+    { text:"Take 🗺️", points:1000, next:["beach6"] },
+    { text:"Leave 🚫", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach6: { text:"Dolphin 🐬 jumping. Follow or ignore?", choices:[
+    { text:"Follow 🐬", points:1000, next:["beach7"] },
+    { text:"Ignore ❌", points:-100, next:["beachDeadEnd"] }
+  ]},
+  beach7: { text:"Hidden cave 🕳️ appears. Enter or pass?", choices:[
+    { text:"Enter 🔦", points:1000, next:["beach8"] },
+    { text:"Pass 🚶", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach8: { text:"Pirate ghost 👻 offers a quest. Accept or decline?", choices:[
+    { text:"Accept ⚔️", points:1000, next:["beach9"] },
+    { text:"Decline ❌", points:-100, next:["beachDeadEnd"] }
+  ]},
+  beach9: { text:"Seashells 🐚 glow. Collect or leave?", choices:[
+    { text:"Collect 🐚", points:1000, next:["beach10"] },
+    { text:"Leave 🚫", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach10: { text:"Storm 🌩️ approaches. Hide or run?", choices:[
+    { text:"Hide 🏝️", points:1000, next:["beach11"] },
+    { text:"Run 🏃", points:-100, next:["beachDeadEnd"] }
+  ]},
+  beach11: { text:"Floating treasure chest 💰. Open or ignore?", choices:[
+    { text:"Open 🗝️", points:1000, next:["beach12"] },
+    { text:"Ignore ❌", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach12: { text:"Mystical island 🏝️. Go or continue?", choices:[
+    { text:"Go 🏝️", points:1000, next:["beach13"] },
+    { text:"Continue 🚶", points:-100, next:["beachDeadEnd"] }
+  ]},
+  beach13: { text:"Mermaid 🧜‍♀️ sings. Listen or swim away?", choices:[
+    { text:"Listen 🎵", points:1000, next:["beach14"] },
+    { text:"Swim away 🏊", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach14: { text:"Shipwreck ⚓ visible. Explore or avoid?", choices:[
+    { text:"Explore ⚓", points:1000, next:["beach15"] },
+    { text:"Avoid 🚫", points:-100, next:["beachDeadEnd"] }
+  ]},
+  beach15: { text:"Golden star ⭐. Take or leave?", choices:[
+    { text:"Take ⭐", points:1000, next:["beach16"] },
+    { text:"Leave 🚫", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach16: { text:"Friendly crab 🦀 wants to race. Participate or ignore?", choices:[
+    { text:"Participate 🏁", points:1000, next:["beach17"] },
+    { text:"Ignore ❌", points:-100, next:["beachDeadEnd"] }
+  ]},
+  beach17: { text:"Hidden lagoon 🏞️. Explore or continue?", choices:[
+    { text:"Explore 🏞️", points:1000, next:["beach18"] },
+    { text:"Continue 🚶", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach18: { text:"Mysterious bottle 🧴 drifts. Open or leave?", choices:[
+    { text:"Open 🧴", points:1000, next:["beach19"] },
+    { text:"Leave ❌", points:-100, next:["beachDeadEnd"] }
+  ]},
+  beach19: { text:"Sea dragon 🐉 emerges. Befriend or fight?", choices:[
+    { text:"Befriend 🤝", points:1000, next:["beach20"] },
+    { text:"Fight ⚔️", points:-200, next:["beachDeadEnd"] }
+  ]},
+  beach20: { text:"🎉 You discover the Sunken Crown! You win!", choices: [] },
+  beachDeadEnd: { text:"⚠️ Wrong choice! You got lost! Game Over.", choices: [] },
+
+  // ---------------- SPACE QUEST ----------------
+  space1: { text:"You wake up in a spaceship 🚀. First choice?", choices:[
+    { text:"Check controls 🕹️", points:1000, next:["space2","spaceDeadEnd"] },
+    { text:"Look out window 👀", points:-500, next:["spaceDeadEnd"] }
+  ]},
+  space2: { text:"Planet 🪐 ahead. Land or continue?", choices:[
+    { text:"Land 🛬", points:1000, next:["space3"] },
+    { text:"Continue 🌌", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space3: { text:"Alien 👽 waves. Greet or ignore?", choices:[
+    { text:"Greet 👋", points:1000, next:["space4"] },
+    { text:"Ignore ❌", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space4: { text:"Space treasure 💎 floating. Grab or leave?", choices:[
+    { text:"Grab 💎", points:1000, next:["space5"] },
+    { text:"Leave 🚫", points:-100, next:["spaceDeadEnd"] }
+  ]},
+  space5: { text:"Black hole 🕳️ nearby. Avoid or approach?", choices:[
+    { text:"Avoid 🏃", points:1000, next:["space6"] },
+    { text:"Approach 🌌", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space6: { text:"Cosmic storm 🌩️! Shield or ride?", choices:[
+    { text:"Shield 🛡️", points:1000, next:["space7"] },
+    { text:"Ride 🌪️", points:-100, next:["spaceDeadEnd"] }
+  ]},
+  space7: { text:"Abandoned station 🛰️. Explore or skip?", choices:[
+    { text:"Explore 🛰️", points:1000, next:["space8"] },
+    { text:"Skip 🚀", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space8: { text:"Friendly robot 🤖 offers help. Accept or decline?", choices:[
+    { text:"Accept 🤖", points:1000, next:["space9"] },
+    { text:"Decline ❌", points:-100, next:["spaceDeadEnd"] }
+  ]},
+  space9: { text:"Meteor shower 🌠. Dodge or enjoy?", choices:[
+    { text:"Dodge 🏃", points:1000, next:["space10"] },
+    { text:"Enjoy 😎", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space10: { text:"Portal 🌌 opens. Enter or wait?", choices:[
+    { text:"Enter 🌀", points:1000, next:["space11"] },
+    { text:"Wait ⏳", points:-100, next:["spaceDeadEnd"] }
+  ]},
+  space11: { text:"Cosmic candies 🍬. Eat or store?", choices:[
+    { text:"Eat 😋", points:1000, next:["space12"] },
+    { text:"Store 🧺", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space12: { text:"Space pirate 👻 appears. Fight or flee?", choices:[
+    { text:"Fight ⚔️", points:1000, next:["space13"] },
+    { text:"Flee 🏃", points:-100, next:["spaceDeadEnd"] }
+  ]},
+  space13: { text:"Glowing planet 🌍. Land or orbit?", choices:[
+    { text:"Land 🛬", points:1000, next:["space14"] },
+    { text:"Orbit 🔄", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space14: { text:"Alien treasure 🪙 discovered. Take or leave?", choices:[
+    { text:"Take 🪙", points:1000, next:["space15"] },
+    { text:"Leave ❌", points:-100, next:["spaceDeadEnd"] }
+  ]},
+  space15: { text:"Space dragon 🐉. Befriend or battle?", choices:[
+    { text:"Befriend 🤝", points:1000, next:["space16"] },
+    { text:"Battle ⚔️", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space16: { text:"Cosmic storm 🌩️ hits again. Shield or fly?", choices:[
+    { text:"Shield 🛡️", points:1000, next:["space17"] },
+    { text:"Fly 🌪️", points:-100, next:["spaceDeadEnd"] }
+  ]},
+  space17: { text:"Wormhole 🌀 spotted. Enter or ignore?", choices:[
+    { text:"Enter 🌀", points:1000, next:["space18"] },
+    { text:"Ignore ❌", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space18: { text:"Alien crystals 💎. Take or leave?", choices:[
+    { text:"Take 💎", points:1000, next:["space19"] },
+    { text:"Leave ❌", points:-100, next:["spaceDeadEnd"] }
+  ]},
+  space19: { text:"Friendly alien 👽 offers ride. Accept or decline?", choices:[
+    { text:"Accept 🤝", points:1000, next:["space20"] },
+    { text:"Decline ❌", points:-200, next:["spaceDeadEnd"] }
+  ]},
+  space20: { text:"🎉 You discover the Cosmic Crown! You win!", choices: [] },
+  spaceDeadEnd: { text:"⚠️ Wrong choice! You got lost! Game Over.", choices: [] }
+};
+
+// ---------------- Variables ----------------
+let current = "start";
+let score = 0;
+let timer;
+let timeLeft = 10;
+
+// ---------------- Functions ----------------
+function renderStory() {
+  const node = story[current];
+  document.getElementById("story").innerText = node.text;
+  const choicesDiv = document.getElementById("choices");
+  choicesDiv.innerHTML = "";
+
+  if (node.choices.length === 0) {
+    const endBtn = document.createElement("button");
+    endBtn.innerText = "Restart Game 🔄";
+    endBtn.onclick = restartGame;
+    choicesDiv.appendChild(endBtn);
+    clearInterval(timer);
+    document.getElementById("timer").innerText = "";
+    return;
+  }
+
+  node.choices.forEach(choice => {
+    const btn = document.createElement("button");
+    btn.innerText = choice.text;
+    btn.onclick = () => pickChoice(choice);
+    choicesDiv.appendChild(btn);
+  });
+
+  resetTimer();
+}
+
+function pickChoice(choice) {
+  score += choice.points || 0;
+  document.getElementById("score").innerText = "Score: " + score;
+  launchBurst(choice.points || 0);
+
+  // Random next step if multiple options
+  if (Array.isArray(choice.next)) {
+    const randomIndex = Math.floor(Math.random() * choice.next.length);
+    current = choice.next[randomIndex];
+  } else {
+    current = choice.next;
+  }
+
+  renderStory();
+}
+
+function resetTimer() {
+  clearInterval(timer);
+  timeLeft = 10;
+  document.getElementById("timer").innerText = "⏳ Time left: " + timeLeft;
+  timer = setInterval(() => {
+    timeLeft--;
+    document.getElementById("timer").innerText = "⏳ Time left: " + timeLeft;
+    if (timeLeft <= 0) {
+      clearInterval(timer);
+      document.getElementById("story").innerText = "⏰ You ran out of time!";
+      document.getElementById("choices").innerHTML = "<button onclick='restartGame()'>Restart Game 🔄</button>";
+    }
+  }, 1000);
+}
+
+function restartGame() {
+  score = 0;
+  current = "start";
+  renderStory();
+}
+
+function stopGame() {
+  clearInterval(timer);
+  document.getElementById("story").innerText = "🛑 Game stopped!";
+  document.getElementById("choices").innerHTML = "<button onclick='restartGame()'>Restart Game 🔄</button>";
+}
+
+function launchBurst(points) {
+  const burst = document.createElement("div");
+  burst.className = "burst";
+  burst.style.left = (50 + Math.random()*100 - 50) + "%";
+  burst.style.top = (50 + Math.random()*50 - 25) + "%";
+  burst.innerText = (points>=0? "💰+" : "💀") + points;
+  document.body.appendChild(burst);
+  setTimeout(()=> burst.remove(), 1000);
+}
+
+// Initial render
+renderStory();
+</script>
+</body>
+</html>
